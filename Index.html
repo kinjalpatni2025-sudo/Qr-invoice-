@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Invoice + QR Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;background:#f7f9fc;margin:0;padding:20px;color:#111}
+  h1{text-align:center;margin-bottom:20px}
+  .container{max-width:800px;margin:auto;background:#fff;padding:20px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.1)}
+  label{font-weight:600;display:block;margin:8px 0 4px}
+  input,textarea{width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;margin-bottom:12px}
+  button{background:#2563eb;color:#fff;padding:10px 16px;border:none;border-radius:6px;cursor:pointer}
+  button:hover{background:#1d4ed8}
+  #preview{margin-top:20px;padding:15px;border:1px dashed #ccc}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>div{flex:1}
+  .qr{margin-top:10px;text-align:center}
+</style>
+</head>
+<body>
+  <h1>Invoice + QR Generator</h1>
+  <div class="container">
+    <form id="invoiceForm">
+      <label>Business Name</label>
+      <input type="text" id="bizName" required>
+
+      <label>Customer Name</label>
+      <input type="text" id="custName" required>
+
+      <div class="row">
+        <div>
+          <label>Invoice Number</label>
+          <input type="text" id="invNumber" required>
+        </div>
+        <div>
+          <label>Date</label>
+          <input type="date" id="invDate" required>
+        </div>
+      </div>
+
+      <label>Item Description</label>
+      <input type="text" id="itemDesc" required>
+
+      <div class="row">
+        <div>
+          <label>Quantity</label>
+          <input type="number" id="quantity" required>
+        </div>
+        <div>
+          <label>Price per Item</label>
+          <input type="number" id="price" required>
+        </div>
+      </div>
+
+      <label>QR Code Data (e.g. UPI, Invoice #, Website)</label>
+      <input type="text" id="qrData" required>
+
+      <button type="button" onclick="generateInvoice()">Generate Invoice</button>
+    </form>
+
+    <div id="preview" style="display:none">
+      <h3>Invoice Preview</h3>
+      <div id="invoiceDetails"></div>
+      <div class="qr"><div id="qrcode"></div></div>
+      <button onclick="downloadPDF()">Download as PDF</button>
+    </div>
+  </div>
+
+<script>
+  let qr;
+
+  function generateInvoice(){
+    const bizName = document.getElementById('bizName').value;
+    const custName = document.getElementById('custName').value;
+    const invNumber = document.getElementById('invNumber').value;
+    const invDate = document.getElementById('invDate').value;
+    const itemDesc = document.getElementById('itemDesc').value;
+    const qty = parseInt(document.getElementById('quantity').value);
+    const price = parseFloat(document.getElementById('price').value);
+    const qrData = document.getElementById('qrData').value;
+
+    if(!bizName || !custName || !invNumber || !invDate || !itemDesc || !qty || !price || !qrData){
+      alert("Please fill all fields."); return;
+    }
+
+    const total = qty * price;
+
+    const html = `
+      <p><b>${bizName}</b></p>
+      <p><b>Invoice #:</b> ${invNumber} | <b>Date:</b> ${invDate}</p>
+      <p><b>Bill To:</b> ${custName}</p>
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
+        <tr><th>Description</th><th>Qty</th><th>Price</th><th>Total</th></tr>
+        <tr><td>${itemDesc}</td><td>${qty}</td><td>${price.toFixed(2)}</td><td>${total.toFixed(2)}</td></tr>
+      </table>
+      <p><b>Grand Total:</b> ₹${total.toFixed(2)}</p>
+    `;
+
+    document.getElementById('invoiceDetails').innerHTML = html;
+    document.getElementById('preview').style.display = 'block';
+
+    // QR generate
+    document.getElementById("qrcode").innerHTML = "";
+    qr = new QRCode(document.getElementById("qrcode"), {
+      text: qrData,
+      width: 100,
+      height: 100
+    });
+  }
+
+  async function downloadPDF(){
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    const bizName = document.getElementById('bizName').value;
+    const custName = document.getElementById('custName').value;
+    const invNumber = document.getElementById('invNumber').value;
+    const invDate = document.getElementById('invDate').value;
+    const itemDesc = document.getElementById('itemDesc').value;
+    const qty = parseInt(document.getElementById('quantity').value);
+    const price = parseFloat(document.getElementById('price').value);
+    const total = qty * price;
+
+    doc.setFontSize(16);
+    doc.text(bizName, 10, 20);
+    doc.setFontSize(12);
+    doc.text(`Invoice #: ${invNumber}`, 10, 30);
+    doc.text(`Date: ${invDate}`, 150, 30);
+    doc.text(`Bill To: ${custName}`, 10, 40);
+
+    doc.autoTable({
+      head: [['Description','Qty','Price','Total']],
+      body: [[itemDesc, qty, price.toFixed(2), total.toFixed(2)]],
+      startY: 50
+    });
+
+    doc.text(`Grand Total: ₹${total.toFixed(2)}`, 10, doc.lastAutoTable.finalY + 20);
+
+    // Add QR
+    const qrCanvas = document.querySelector('#qrcode canvas');
+    if(qrCanvas){
+      const imgData = qrCanvas.toDataURL("image/png");
+      doc.addImage(imgData, 'PNG', 150, 50, 40, 40);
+    }
+
+    doc.save(`invoice_${invNumber}.pdf`);
+  }
+</script>
+<!-- AutoTable plugin -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.0/jspdf.plugin.autotable.min.js"></script>
+</body>
+</html>
